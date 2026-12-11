@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-      POSTGRES_DB: ${DB_NAME:-ticket_booking}
+      POSTGRES_DB: ${DB_NAME:-ticket_booking_system}
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
@@ -15,6 +15,30 @@ services:
       interval: 5s
       timeout: 4s
       retries: 5
+
+  app:
+    build: .
+    container_name: ticket_booking_app
+    ports:
+      - "${APPLICATION_PORT:-8080}:${APPLICATION_PORT:-8080}"
+    environment:
+      APPLICATION_PORT: ${APPLICATION_PORT}
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-ticket_booking_system}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:${APPLICATION_PORT:-8080}/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   db_data:

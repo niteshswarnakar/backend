@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+Dockerfile
+docker-compose.yaml
+*.out
+go.work
+go.work.sum
+
+.vscode/
+.DS_Store
