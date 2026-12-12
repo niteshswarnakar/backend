@@ -11,4 +11,6 @@ import (
 func NewEventRoute(r *echo.Group, db *gorm.DB) {
 	handler := handlers.NewEventHandler(services.NewEventService(repo.NewEventRepo(db)))
 	r.POST("/events", handler.CreateEvent)
+	r.GET("/events", handler.ListEvents)
+	r.GET("/events/:id", handler.GetEventByID)
 }

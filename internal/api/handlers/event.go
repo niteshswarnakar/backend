@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"fmt"
+	"strings"
 
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 	"github.com/niteshswarnakar/ticket_booking_system/internal/api/services"
 	"github.com/niteshswarnakar/ticket_booking_system/internal/app_errors"
@@ -44,6 +46,30 @@ func (h *EventHandler) CreateEvent(c echo.Context) error {
 		return response.ErrorResponse(c, err)
 	}
 
+	return response.SuccessResponse(c, resp)
+}
+
+func (h *EventHandler) ListEvents(c echo.Context) error {
+	resp, err := h.service.ListEvents()
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
+	return response.SuccessResponse(c, resp)
+}
+
+func (h *EventHandler) GetEventByID(c echo.Context) error {
+	id := c.Param("id")
+	if strings.TrimSpace(id) == "" {
+		return response.ErrorResponse(c, app_errors.NewBadRequestError("event id is required"))
+	}
+	if _, err := uuid.Parse(id); err != nil {
+		return response.ErrorResponse(c, app_errors.NewBadRequestError("invalid event id"))
+	}
+
+	resp, err := h.service.GetEventByID(id)
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
 	return response.SuccessResponse(c, resp)
 }
 

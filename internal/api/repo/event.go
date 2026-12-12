@@ -27,6 +27,12 @@ type eventRepo struct {
 
 type IEventRepo interface {
 	CreateEvent(data CreateEventData) (*models.Event, []models.TicketTier, error)
+	// ListEvents returns all events ordered by (starts_at, id) ASC.
+	ListEvents() ([]models.Event, error)
+	GetEventByID(id string) (*models.Event, error)
+	// TierSeatCounts returns per-tier seat status counts keyed by ticket_tier_id.
+	// Aggregates in SQL so we never load every seat row into memory.
+	TierSeatCounts(eventIDs []string) (map[string]map[models.SeatStatus]int, error)
 }
 
 func NewEventRepo(db *gorm.DB) IEventRepo {
@@ -72,4 +78,60 @@ func (r *eventRepo) CreateEvent(data CreateEventData) (*models.Event, []models.T
 	}
 
 	return &event, createdTiers, nil
+}
+
+func (r *eventRepo) ListEvents() ([]models.Event, error) {
+	var events []models.Event
+	err := r.DB.
+		Preload("TicketTiers").
+		Order("starts_at ASC, id ASC").
+		Find(&events).Error
+	if err != nil {
+		return nil, err
+	}
+	return events, nil
+}
+
+func (r *eventRepo) GetEventByID(id string) (*models.Event, error) {
+	var event models.Event
+	err := r.DB.
+		Preload("TicketTiers").
+		Where("id = ?", id).
+		First(&event).Error
+	if err != nil {
+		return nil, err
+	}
+	return &event, nil
+}
+
+type tierSeatCountRow struct {
+	TicketTierID string
+	Status       models.SeatStatus
+	Count        int64
+}
+
+func (r *eventRepo) TierSeatCounts(eventIDs []string) (map[string]map[models.SeatStatus]int, error) {
+	result := make(map[string]map[models.SeatStatus]int, len(eventIDs))
+	if len(eventIDs) == 0 {
+		return result, nil
+	}
+
+	var rows []tierSeatCountRow
+	err := r.DB.
+		Model(&models.EventSeat{}).
+		Select("ticket_tier_id, status, COUNT(*) as count").
+		Where("event_id IN ?", eventIDs).
+		Group("ticket_tier_id, status").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	for _, row := range rows {
+		if result[row.TicketTierID] == nil {
+			result[row.TicketTierID] = make(map[models.SeatStatus]int)
+		}
+		result[row.TicketTierID][row.Status] = int(row.Count)
+	}
+	return result, nil
 }

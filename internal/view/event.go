@@ -40,3 +40,29 @@ type PlannedTier struct {
 	Name      models.TicketTierName
 	SeatCount int
 }
+
+type TierAvailability struct {
+	Total       int `json:"total"`
+	Available   int `json:"available"`
+	Reserved    int `json:"reserved"`
+	Sold        int `json:"sold"`
+	Unavailable int `json:"unavailable"`
+}
+
+type EventTierDetail struct {
+	ID           string                `json:"id"`
+	Name         models.TicketTierName `json:"name"`
+	DisplayName  string                `json:"display_name"`
+	PriceDollar  int64                 `json:"price_dollar"`
+	Availability TierAvailability      `json:"availability"`
+}
+
+type EventDetailResponse struct {
+	ID          string             `json:"id"`
+	Name        string             `json:"name"`
+	Venue       string             `json:"venue"`
+	StartsAt    time.Time          `json:"starts_at"`
+	Status      models.EventStatus `json:"status"`
+	TicketTiers []EventTierDetail  `json:"ticket_tiers"`
+	Totals      TierAvailability   `json:"totals"`
+}
