@@ -13,7 +13,6 @@ type SeatStatus string
 type PaymentStatus string
 
 const (
-	Event_DRAFT     EventStatus = "DRAFT"
 	Event_PUBLISHED EventStatus = "PUBLISHED"
 	Event_CANCELLED EventStatus = "CANCELLED"
 )

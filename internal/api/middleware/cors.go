@@ -11,6 +11,7 @@ func InitCORS() echo.MiddlewareFunc {
 	allowOrigins := []string{
 		"http://localhost:3000",
 		"http://localhost:5173",
+		"*",
 	}
 	return middleware.CORSWithConfig(middleware.CORSConfig{
 		// for testing purpose

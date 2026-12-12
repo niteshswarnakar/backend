@@ -1,5 +1,7 @@
 package models
 
+import "fmt"
+
 type EventSeat struct {
 	BaseModel
 	EventID      string `gorm:"type:varchar(32);not null;uniqueIndex:idx_event_seat_label,priority:1"`
@@ -17,4 +19,22 @@ type EventSeat struct {
 	TicketTier     TicketTier    `gorm:"foreignKey:TicketTierID"`
 	Booking        *Booking      `gorm:"foreignKey:CurrentBookingID"`
 	BookingHistory []BookingSeat `gorm:"foreignKey:EventSeatID"`
+}
+
+func GenerateEventSeats(eventID, tierID string, tier TicketTierName, count int) []EventSeat {
+	prefix := TierSeatPrefixes[tier]
+	seats := make([]EventSeat, 0, count)
+	for i := 1; i <= count; i++ {
+		seats = append(seats, EventSeat{
+			EventID:      eventID,
+			TicketTierID: tierID,
+			SeatLabel:    GetSeatLabel(prefix, i),
+			Status:       Seat_AVAILABLE,
+		})
+	}
+	return seats
+}
+
+func GetSeatLabel(prefix string, counter int) string {
+	return fmt.Sprintf("%s-%d", prefix, counter)
 }

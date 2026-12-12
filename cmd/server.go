@@ -1,12 +1,13 @@
 package cmd
 
 import (
+	"log"
 	stdLog "log"
 
 	"github.com/labstack/echo/v4"
-	echoMiddleware "github.com/labstack/echo/v4/middleware"
 	echoLog "github.com/labstack/gommon/log"
 	"github.com/niteshswarnakar/ticket_booking_system/application"
+	"github.com/niteshswarnakar/ticket_booking_system/cmd/migrations"
 	"github.com/niteshswarnakar/ticket_booking_system/internal/api/middleware"
 	"github.com/niteshswarnakar/ticket_booking_system/internal/api/routes"
 )
@@ -14,12 +15,16 @@ import (
 func Run() {
 	app := application.NewApp()
 
+	if err := migrations.AutoMigrate(app.Database); err != nil {
+		log.Fatal(err)
+	}
+
 	e := echo.New()
 	e.Logger.SetLevel(echoLog.INFO)
 	e.Use(middleware.InitCORS())
-	e.Use(echoMiddleware.RequestLogger())
+	e.Use(middleware.InitRequestLogger())
 
-	routes.RegisterRoutes(e)
+	routes.RegisterRoutes(e, app.Database.DB)
 
 	if app.Env.APPLICATION_PORT == "" {
 		app.Env.APPLICATION_PORT = "8080"
