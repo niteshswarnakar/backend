@@ -1,0 +1,381 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Ticket Booking API",
+    "version": "1.0.0",
+    "description": "Concert ticket booking backend (Go + Echo + Postgres). All successful responses use the { data, error } envelope; errors use { message, error: true }."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1",
+      "description": "Local development"
+    }
+  ],
+  "tags": [
+    { "name": "health", "description": "Service health" },
+    { "name": "events", "description": "Event catalog, details and seat availability" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Health check",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "OpenAPI document",
+        "description": "Returns this OpenAPI document as raw JSON (not wrapped in the { data, error } envelope). Intended for codegen clients (e.g. orval) fetching the spec from a remote backend.",
+        "operationId": "getOpenAPISpec",
+        "responses": {
+          "200": {
+            "description": "OpenAPI document",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "tags": ["events"],
+        "summary": "List events",
+        "description": "Returns all events ordered by start date, each with per-tier availability counts.",
+        "operationId": "listEvents",
+        "responses": {
+          "200": {
+            "description": "Event list",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EventListResponse" }
+              }
+            }
+          },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["events"],
+        "summary": "Create event",
+        "description": "Creates a published event with its ticket tiers. Seat rows (with seat_number) are generated per tier. Tier prices are fixed server-side (VIP $100, Front Row $50, GA $10).",
+        "operationId": "createEvent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateEventRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created event",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateEventResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "406": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/events/{id}": {
+      "get": {
+        "tags": ["events"],
+        "summary": "Get event detail",
+        "description": "Returns one event with per-tier and overall availability counts.",
+        "operationId": "getEventById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Event UUID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event detail",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EventDetailEnvelope" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/events/{id}/seats": {
+      "get": {
+        "tags": ["events"],
+        "summary": "Get event seats",
+        "description": "Availability snapshot for the seat map: every seat (ordered tier by tier, then by seat_number) plus per-tier quantities.",
+        "operationId": "getEventSeats",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Event UUID",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seats snapshot",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EventSeatsEnvelope" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid request (e.g. malformed UUID)",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "Request validation failed",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unexpected server error",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "EventStatus": {
+        "type": "string",
+        "enum": ["PUBLISHED", "CANCELLED"]
+      },
+      "SeatStatus": {
+        "type": "string",
+        "enum": ["AVAILABLE", "RESERVED", "SOLD", "UNAVAILABLE"]
+      },
+      "TicketTierName": {
+        "type": "string",
+        "enum": ["vip", "front-row", "ga"]
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "message": { "type": "string" },
+          "error": { "type": "boolean", "enum": [true] }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": ["data", "error"],
+        "properties": {
+          "data": { "type": "string", "example": "ok" },
+          "error": { "type": "boolean", "enum": [false] }
+        }
+      },
+      "CreateEventRequest": {
+        "type": "object",
+        "required": ["name", "venue", "starts_at", "ticket_tiers"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 200 },
+          "venue": { "type": "string", "maxLength": 200 },
+          "starts_at": { "type": "string", "format": "date-time" },
+          "ticket_tiers": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/components/schemas/CreateEventTierRequest" }
+          }
+        }
+      },
+      "CreateEventTierRequest": {
+        "type": "object",
+        "required": ["name", "seat_count"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tier name; accepts vip / front-row / ga (and aliases like FRONT_ROW, FR).",
+            "example": "vip"
+          },
+          "seat_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
+      },
+      "TicketTierResponse": {
+        "type": "object",
+        "required": ["id", "name", "display_name", "price_dollar", "seat_count"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "$ref": "#/components/schemas/TicketTierName" },
+          "display_name": { "type": "string", "example": "VIP" },
+          "price_dollar": { "type": "integer", "format": "int64", "example": 100 },
+          "seat_count": { "type": "integer" }
+        }
+      },
+      "EventResponse": {
+        "type": "object",
+        "required": ["id", "name", "venue", "starts_at", "status", "ticket_tiers"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "venue": { "type": "string" },
+          "starts_at": { "type": "string", "format": "date-time" },
+          "status": { "$ref": "#/components/schemas/EventStatus" },
+          "ticket_tiers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TicketTierResponse" }
+          }
+        }
+      },
+      "CreateEventResponse": {
+        "type": "object",
+        "required": ["data", "error"],
+        "properties": {
+          "data": { "$ref": "#/components/schemas/EventResponse" },
+          "error": { "type": "boolean", "enum": [false] }
+        }
+      },
+      "TierAvailability": {
+        "type": "object",
+        "required": ["total", "available", "reserved", "sold", "unavailable"],
+        "properties": {
+          "total": { "type": "integer" },
+          "available": { "type": "integer" },
+          "reserved": { "type": "integer" },
+          "sold": { "type": "integer" },
+          "unavailable": { "type": "integer" }
+        }
+      },
+      "EventTierDetail": {
+        "type": "object",
+        "required": ["id", "name", "display_name", "price_dollar", "availability"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "$ref": "#/components/schemas/TicketTierName" },
+          "display_name": { "type": "string" },
+          "price_dollar": { "type": "integer", "format": "int64" },
+          "availability": { "$ref": "#/components/schemas/TierAvailability" }
+        }
+      },
+      "EventDetailResponse": {
+        "type": "object",
+        "required": ["id", "name", "venue", "starts_at", "status", "ticket_tiers", "totals"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "venue": { "type": "string" },
+          "starts_at": { "type": "string", "format": "date-time" },
+          "status": { "$ref": "#/components/schemas/EventStatus" },
+          "ticket_tiers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EventTierDetail" }
+          },
+          "totals": { "$ref": "#/components/schemas/TierAvailability" }
+        }
+      },
+      "EventListResponse": {
+        "type": "object",
+        "required": ["data", "error"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EventDetailResponse" }
+          },
+          "error": { "type": "boolean", "enum": [false] }
+        }
+      },
+      "EventDetailEnvelope": {
+        "type": "object",
+        "required": ["data", "error"],
+        "properties": {
+          "data": { "$ref": "#/components/schemas/EventDetailResponse" },
+          "error": { "type": "boolean", "enum": [false] }
+        }
+      },
+      "SeatView": {
+        "type": "object",
+        "required": ["id", "label", "tier", "seat_number", "status"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "label": { "type": "string", "example": "GA-12" },
+          "tier": { "$ref": "#/components/schemas/TicketTierName" },
+          "seat_number": { "type": "integer", "example": 12 },
+          "status": { "$ref": "#/components/schemas/SeatStatus" }
+        }
+      },
+      "EventSeatsResponse": {
+        "type": "object",
+        "required": ["seats", "tiers"],
+        "properties": {
+          "seats": {
+            "type": "array",
+            "description": "Ordered tier by tier (event tier creation order), then by seat_number.",
+            "items": { "$ref": "#/components/schemas/SeatView" }
+          },
+          "tiers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EventTierDetail" }
+          }
+        }
+      },
+      "EventSeatsEnvelope": {
+        "type": "object",
+        "required": ["data", "error"],
+        "properties": {
+          "data": { "$ref": "#/components/schemas/EventSeatsResponse" },
+          "error": { "type": "boolean", "enum": [false] }
+        }
+      }
+    }
+  }
+}

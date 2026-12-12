@@ -1,5 +1,5 @@
 run:
-	go run main.go
+	go run .
 
 build:
 	docker compose -f docker-compose.yaml build

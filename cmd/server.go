@@ -12,7 +12,7 @@ import (
 	"github.com/niteshswarnakar/ticket_booking_system/internal/api/routes"
 )
 
-func Run() {
+func Run(openAPISpec []byte) {
 	app := application.NewApp()
 
 	if err := migrations.AutoMigrate(app.Database); err != nil {
@@ -24,7 +24,7 @@ func Run() {
 	e.Use(middleware.InitCORS())
 	e.Use(middleware.InitRequestLogger())
 
-	routes.RegisterRoutes(e, app.Database.DB)
+	routes.RegisterRoutes(e, app.Database.DB, openAPISpec)
 
 	if app.Env.APPLICATION_PORT == "" {
 		app.Env.APPLICATION_PORT = "8080"
