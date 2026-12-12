@@ -27,11 +27,9 @@ type eventRepo struct {
 
 type IEventRepo interface {
 	CreateEvent(data CreateEventData) (*models.Event, []models.TicketTier, error)
-	// ListEvents returns all events ordered by (starts_at, id) ASC.
 	ListEvents() ([]models.Event, error)
 	GetEventByID(id string) (*models.Event, error)
-	// TierSeatCounts returns per-tier seat status counts keyed by ticket_tier_id.
-	// Aggregates in SQL so we never load every seat row into memory.
+	GetSeatsByTier(tierID string) ([]models.EventSeat, error)
 	TierSeatCounts(eventIDs []string) (map[string]map[models.SeatStatus]int, error)
 }
 
@@ -83,7 +81,9 @@ func (r *eventRepo) CreateEvent(data CreateEventData) (*models.Event, []models.T
 func (r *eventRepo) ListEvents() ([]models.Event, error) {
 	var events []models.Event
 	err := r.DB.
-		Preload("TicketTiers").
+		Preload("TicketTiers", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at")
+		}).
 		Order("starts_at ASC, id ASC").
 		Find(&events).Error
 	if err != nil {
@@ -95,13 +95,29 @@ func (r *eventRepo) ListEvents() ([]models.Event, error) {
 func (r *eventRepo) GetEventByID(id string) (*models.Event, error) {
 	var event models.Event
 	err := r.DB.
-		Preload("TicketTiers").
+		Preload("TicketTiers", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at")
+		}).
 		Where("id = ?", id).
 		First(&event).Error
 	if err != nil {
 		return nil, err
 	}
 	return &event, nil
+}
+
+// GetSeatsByTier returns one tier's seats in seat_number order.
+// Plain column sort — no SQL functions needed.
+func (r *eventRepo) GetSeatsByTier(tierID string) ([]models.EventSeat, error) {
+	var seats []models.EventSeat
+	err := r.DB.
+		Where("ticket_tier_id = ?", tierID).
+		Order("seat_number").
+		Find(&seats).Error
+	if err != nil {
+		return nil, err
+	}
+	return seats, nil
 }
 
 type tierSeatCountRow struct {

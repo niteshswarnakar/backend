@@ -10,7 +10,7 @@ type EventSeat struct {
 	SeatLabel  string  `gorm:"type:varchar(20);not null;uniqueIndex:idx_event_seat_label,priority:2"`
 	Section    *string `gorm:"type:varchar(80)"`
 	RowLabel   *string `gorm:"type:varchar(10)"`
-	SeatNumber *int
+	SeatNumber int
 
 	Status           SeatStatus `gorm:"type:varchar(20);not null;default:AVAILABLE;index:idx_event_seats_event_status,priority:2"`
 	CurrentBookingID *string    `gorm:"type:varchar(32);index"`
@@ -29,6 +29,7 @@ func GenerateEventSeats(eventID, tierID string, tier TicketTierName, count int) 
 			EventID:      eventID,
 			TicketTierID: tierID,
 			SeatLabel:    GetSeatLabel(prefix, i),
+			SeatNumber:   i,
 			Status:       Seat_AVAILABLE,
 		})
 	}

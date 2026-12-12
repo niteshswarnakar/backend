@@ -58,12 +58,9 @@ func (h *EventHandler) ListEvents(c echo.Context) error {
 }
 
 func (h *EventHandler) GetEventByID(c echo.Context) error {
-	id := c.Param("id")
-	if strings.TrimSpace(id) == "" {
-		return response.ErrorResponse(c, app_errors.NewBadRequestError("event id is required"))
-	}
-	if _, err := uuid.Parse(id); err != nil {
-		return response.ErrorResponse(c, app_errors.NewBadRequestError("invalid event id"))
+	id, err := eventIDParam(c)
+	if err != nil {
+		return response.ErrorResponse(c, err)
 	}
 
 	resp, err := h.service.GetEventByID(id)
@@ -71,6 +68,30 @@ func (h *EventHandler) GetEventByID(c echo.Context) error {
 		return response.ErrorResponse(c, err)
 	}
 	return response.SuccessResponse(c, resp)
+}
+
+func (h *EventHandler) GetEventSeats(c echo.Context) error {
+	id, err := eventIDParam(c)
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
+
+	resp, err := h.service.GetEventSeats(id)
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
+	return response.SuccessResponse(c, resp)
+}
+
+func eventIDParam(c echo.Context) (string, error) {
+	id := c.Param("id")
+	if strings.TrimSpace(id) == "" {
+		return "", app_errors.NewBadRequestError("event id is required")
+	}
+	if _, err := uuid.Parse(id); err != nil {
+		return "", app_errors.NewBadRequestError("invalid event id")
+	}
+	return id, nil
 }
 
 func prepareTier(req *view.CreateEventRequest) ([]view.PlannedTier, error) {

@@ -66,3 +66,16 @@ type EventDetailResponse struct {
 	TicketTiers []EventTierDetail  `json:"ticket_tiers"`
 	Totals      TierAvailability   `json:"totals"`
 }
+
+type SeatView struct {
+	ID         string                `json:"id"`
+	Label      string                `json:"label"`
+	Tier       models.TicketTierName `json:"tier"`
+	SeatNumber int                   `json:"seat_number"`
+	Status     models.SeatStatus     `json:"status"`
+}
+
+type EventSeatsResponse struct {
+	Seats []SeatView        `json:"seats"`
+	Tiers []EventTierDetail `json:"tiers"`
+}

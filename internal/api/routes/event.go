@@ -13,4 +13,5 @@ func NewEventRoute(r *echo.Group, db *gorm.DB) {
 	r.POST("/events", handler.CreateEvent)
 	r.GET("/events", handler.ListEvents)
 	r.GET("/events/:id", handler.GetEventByID)
+	r.GET("/events/:id/seats", handler.GetEventSeats)
 }

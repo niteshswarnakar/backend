@@ -50,5 +50,8 @@ func TestGenerateEventSeats(t *testing.T) {
 		if seat.Status != Seat_AVAILABLE {
 			t.Errorf("seat[%d] status = %q, want AVAILABLE", i, seat.Status)
 		}
+		if seat.SeatNumber != i+1 {
+			t.Errorf("seat[%d] number = %d, want %d", i, seat.SeatNumber, i+1)
+		}
 	}
 }

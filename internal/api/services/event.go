@@ -19,6 +19,7 @@ type IEventService interface {
 	CreateEvent(req *view.CreateEventRequest, plan []view.PlannedTier) (*view.EventResponse, error)
 	ListEvents() ([]view.EventDetailResponse, error)
 	GetEventByID(id string) (*view.EventDetailResponse, error)
+	GetEventSeats(id string) (*view.EventSeatsResponse, error)
 }
 
 func NewEventService(repository repo.IEventRepo) IEventService {
@@ -113,12 +114,26 @@ func (s *eventService) GetEventByID(id string) (*view.EventDetailResponse, error
 }
 
 func buildEventDetail(event *models.Event, counts map[string]map[models.SeatStatus]int) view.EventDetailResponse {
-	tiers := make([]view.EventTierDetail, 0, len(event.TicketTiers))
+	tiers, totals := buildTierDetails(event.TicketTiers, counts)
+
+	return view.EventDetailResponse{
+		ID:          event.ID,
+		Name:        event.Name,
+		Venue:       event.Venue,
+		StartsAt:    event.StartsAt,
+		Status:      event.Status,
+		TicketTiers: tiers,
+		Totals:      totals,
+	}
+}
+
+func buildTierDetails(tiers []models.TicketTier, counts map[string]map[models.SeatStatus]int) ([]view.EventTierDetail, view.TierAvailability) {
+	details := make([]view.EventTierDetail, 0, len(tiers))
 	totals := view.TierAvailability{}
 
-	for _, tier := range event.TicketTiers {
+	for _, tier := range tiers {
 		avail := availabilityFromCounts(counts[tier.ID])
-		tiers = append(tiers, view.EventTierDetail{
+		details = append(details, view.EventTierDetail{
 			ID:           tier.ID,
 			Name:         tier.Name,
 			DisplayName:  models.TicketTierDisplayNames[tier.Name],
@@ -131,16 +146,45 @@ func buildEventDetail(event *models.Event, counts map[string]map[models.SeatStat
 		totals.Sold += avail.Sold
 		totals.Unavailable += avail.Unavailable
 	}
+	return details, totals
+}
 
-	return view.EventDetailResponse{
-		ID:          event.ID,
-		Name:        event.Name,
-		Venue:       event.Venue,
-		StartsAt:    event.StartsAt,
-		Status:      event.Status,
-		TicketTiers: tiers,
-		Totals:      totals,
+// GetEventSeats assembles one availability snapshot for the seat map:
+// seats are fetched tier by tier (event tier order) and each tier's rows
+// arrive already sorted by seat_number from the repository.
+func (s *eventService) GetEventSeats(id string) (*view.EventSeatsResponse, error) {
+	event, err := s.repository.GetEventByID(id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, app_errors.NewNotFoundError("event not found")
+		}
+		return nil, app_errors.WithContextError("GetEventSeats: repository failed", err)
 	}
+
+	counts, err := s.repository.TierSeatCounts([]string{id})
+	if err != nil {
+		return nil, app_errors.WithContextError("GetEventSeats: seat counts failed", err)
+	}
+
+	seatViews := make([]view.SeatView, 0)
+	for _, tier := range event.TicketTiers {
+		seats, err := s.repository.GetSeatsByTier(tier.ID)
+		if err != nil {
+			return nil, app_errors.WithContextError("GetEventSeats: seats query failed", err)
+		}
+		for _, seat := range seats {
+			seatViews = append(seatViews, view.SeatView{
+				ID:         seat.ID,
+				Label:      seat.SeatLabel,
+				Tier:       tier.Name,
+				SeatNumber: seat.SeatNumber,
+				Status:     seat.Status,
+			})
+		}
+	}
+
+	tierDetails, _ := buildTierDetails(event.TicketTiers, counts)
+	return &view.EventSeatsResponse{Seats: seatViews, Tiers: tierDetails}, nil
 }
 
 func availabilityFromCounts(byStatus map[models.SeatStatus]int) view.TierAvailability {
