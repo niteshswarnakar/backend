@@ -22,6 +22,10 @@ func Run(openAPISpec []byte) {
 		log.Fatal(err)
 	}
 
+	if err := migrations.SeedDefaultEvent(app.Database); err != nil {
+		log.Fatalf("seed default event: %v", err)
+	}
+
 	e := echo.New()
 	e.Logger.SetLevel(echoLog.INFO)
 	e.Use(middleware.InitCORS())
