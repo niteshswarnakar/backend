@@ -45,9 +45,17 @@ func NewBookingService(bookingRepo repo.IBookingRepo, eventRepo repo.IEventRepo)
 	return &bookingService{bookingRepo: bookingRepo, eventRepo: eventRepo}
 }
 
+func replayBookingResponse(existing *models.Booking, requestHash string) (*view.BookingResponse, error) {
+	if existing.RequestHash != requestHash {
+		return nil, app_errors.NewConflictError("idempotency key reused with a different request")
+	}
+	return buildBookingResponse(existing), nil
+}
+
 func (s *bookingService) CreateBooking(userID, idempotencyKey string, req *view.CreateBookingRequest) (*view.BookingResponse, error) {
+	requestHash := bookingRequestHash(req.EventID, req.SeatIDs)
 	if existing, err := s.bookingRepo.GetBookingByUserAndIdempotencyKey(userID, idempotencyKey); err == nil {
-		return buildBookingResponse(existing), nil
+		return replayBookingResponse(existing, requestHash)
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, app_errors.WithContextError("CreateBooking: idempotency lookup failed", err)
 	}
@@ -119,7 +127,7 @@ func (s *bookingService) CreateBooking(userID, idempotencyKey string, req *view.
 		}
 		if strings.Contains(err.Error(), "duplicate key value") {
 			if existing, lookupErr := s.bookingRepo.GetBookingByUserAndIdempotencyKey(userID, idempotencyKey); lookupErr == nil {
-				return buildBookingResponse(existing), nil
+				return replayBookingResponse(existing, requestHash)
 			}
 		}
 		return nil, app_errors.WithContextError("CreateBooking: repository failed", err)

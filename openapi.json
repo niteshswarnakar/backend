@@ -161,7 +161,7 @@
       "post": {
         "tags": ["bookings"],
         "summary": "Hold seats (start booking)",
-        "description": "Creates a PENDING_PAYMENT booking that expires in 6 minutes and reserves the seats. Replaying the same Idempotency-Key for the same user returns the original booking instead of creating a second hold. Payment is a separate step (POST /bookings/{id}/pay).",
+        "description": "Creates a PENDING_PAYMENT booking that expires in 6 minutes and reserves the seats. Replaying the same Idempotency-Key for the same user with the same event and seats returns the original booking instead of creating a second hold; reusing the key with a different event or seat selection returns 409. Payment is a separate step (POST /bookings/{id}/pay).",
         "operationId": "createBooking",
         "parameters": [
           {
