@@ -93,6 +93,23 @@ func (h *BookingHandler) RemoveSeat(c echo.Context) error {
 	return response.SuccessResponse(c, resp)
 }
 
+func (h *BookingHandler) ReleaseBooking(c echo.Context) error {
+	userID, err := view.RequiredHeader(c, "X-User-ID")
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
+	bookingID, err := view.BookingIDParam(c)
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
+
+	resp, err := h.service.ReleaseBooking(userID, bookingID)
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
+	return response.SuccessResponse(c, resp)
+}
+
 func (h *BookingHandler) GetBooking(c echo.Context) error {
 	userID, err := view.RequiredHeader(c, "X-User-ID")
 	if err != nil {

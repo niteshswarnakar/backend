@@ -16,5 +16,6 @@ func NewBookingRoute(r *echo.Group, db *gorm.DB) {
 	r.POST("/bookings/:id/seats", handler.SelectSeat)
 	r.DELETE("/bookings/:id/seats/:seatId", handler.RemoveSeat)
 	r.GET("/bookings/:id", handler.GetBooking)
+	r.DELETE("/bookings/:id", handler.ReleaseBooking)
 	r.POST("/bookings/:id/pay", handler.PayBooking)
 }

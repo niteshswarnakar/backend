@@ -38,6 +38,7 @@ type IBookingService interface {
 	RemoveSeat(userID, bookingID, seatID string) (*view.BookingResponse, error)
 	GetBooking(userID, id string) (*view.BookingResponse, error)
 	PayBooking(userID, id string, req *view.PayBookingRequest) (*view.BookingResponse, error)
+	ReleaseBooking(userID, id string) (*view.BookingResponse, error)
 	ExpireStaleBookings() (int, error)
 }
 
@@ -186,7 +187,10 @@ func (s *bookingService) PayBooking(userID, id string, req *view.PayBookingReque
 	}
 
 	if err := s.bookingRepo.CompletePayment(booking.ID, payment, seatIDs, success); err != nil {
-		if errors.Is(err, repo.ErrBookingStateChanged) {
+		// Deadlock-detected can still surface from other lock-order pairings
+		// (e.g. racing seat append); Postgres aborted this tx, so the racing
+		// operation won — report it as a state conflict, not a 500.
+		if errors.Is(err, repo.ErrBookingStateChanged) || strings.Contains(err.Error(), "deadlock detected") {
 			return nil, app_errors.NewConflictError("booking state changed concurrently")
 		}
 		return nil, app_errors.WithContextError("PayBooking: repository failed", err)
@@ -329,6 +333,31 @@ func (s *bookingService) loadPendingBookingForUser(op, userID, bookingID string)
 		return nil, app_errors.NewConflictError("booking has expired")
 	}
 	return booking, nil
+}
+
+func (s *bookingService) ReleaseBooking(userID, id string) (*view.BookingResponse, error) {
+	booking, err := s.bookingRepo.GetBookingByID(id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, app_errors.NewNotFoundError("booking not found")
+		}
+		return nil, app_errors.WithContextError("ReleaseBooking: repository failed", err)
+	}
+	// Another user's booking is reported as not found rather than leaked.
+	if booking.UserID != userID {
+		return nil, app_errors.NewNotFoundError("booking not found")
+	}
+	if booking.Status != models.Booking_PENDING_PAYMENT {
+		return nil, app_errors.NewConflictError("booking is not pending payment")
+	}
+
+	if err := s.bookingRepo.ExpireBooking(booking.ID, bookingSeatIDs(booking)); err != nil {
+		if errors.Is(err, repo.ErrBookingStateChanged) {
+			return nil, app_errors.NewConflictError("booking state changed concurrently")
+		}
+		return nil, app_errors.WithContextError("ReleaseBooking: repository failed", err)
+	}
+	return buildDeletedBookingResponse(booking), nil
 }
 
 func (s *bookingService) ExpireStaleBookings() (int, error) {

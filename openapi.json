@@ -239,6 +239,42 @@
           "404": { "$ref": "#/components/responses/NotFound" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
+      },
+      "delete": {
+        "tags": ["bookings"],
+        "summary": "Release booking (leave booking page)",
+        "description": "Releases all seats of the caller's PENDING_PAYMENT booking and deletes the booking row — the same operation the expiry sweeper performs, triggered manually when the user leaves the booking page instead of waiting for expires_at. Requires X-User-ID matching the booking owner; another user's booking returns 404. A settled (CONFIRMED/FAILED) booking returns 409, an already-released or expired-and-swept booking returns 404.",
+        "operationId": "releaseBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Booking UUID",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "X-User-ID",
+            "in": "header",
+            "required": true,
+            "description": "Mock user id (there is no auth in this system); must match the booking owner",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking row deleted (seats empty, total 0 — discard the booking id)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookingEnvelope" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
       }
     },
     "/bookings/{id}/pay": {

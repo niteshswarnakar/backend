@@ -97,10 +97,6 @@ func (r *bookingRepo) GetBookingByID(id string) (*models.Booking, error) {
 
 func (r *bookingRepo) CompletePayment(bookingID string, payment *models.Payment, seatIDs []string, success bool) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(payment).Error; err != nil {
-			return err
-		}
-
 		bookingStatus := models.Booking_FAILED
 		seatUpdates := map[string]any{
 			"status":             models.Seat_AVAILABLE,
@@ -129,6 +125,10 @@ func (r *bookingRepo) CompletePayment(bookingID string, payment *models.Payment,
 		}
 		if res.RowsAffected != int64(len(seatIDs)) {
 			return ErrBookingStateChanged
+		}
+
+		if err := tx.Create(payment).Error; err != nil {
+			return err
 		}
 		return nil
 	})
@@ -223,6 +223,16 @@ func (r *bookingRepo) RemoveSeatFromBooking(bookingID, seatID string) error {
 
 func (r *bookingRepo) ExpireBooking(bookingID string, seatIDs []string) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&models.Booking{}).
+			Where("id = ? AND status = ?", bookingID, models.Booking_PENDING_PAYMENT).
+			Update("updated_at", gorm.Expr("updated_at"))
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return ErrBookingStateChanged
+		}
+
 		if len(seatIDs) > 0 {
 			res := tx.Model(&models.EventSeat{}).
 				Where("id IN ? AND status = ? AND current_booking_id = ?", seatIDs, models.Seat_RESERVED, bookingID).
@@ -242,7 +252,7 @@ func (r *bookingRepo) ExpireBooking(bookingID string, seatIDs []string) error {
 			return err
 		}
 
-		res := tx.Where("id = ? AND status = ?", bookingID, models.Booking_PENDING_PAYMENT).
+		res = tx.Where("id = ? AND status = ?", bookingID, models.Booking_PENDING_PAYMENT).
 			Delete(&models.Booking{})
 		if res.Error != nil {
 			return res.Error
