@@ -29,6 +29,8 @@ func ErrorResponse(c echo.Context, err error) error {
 			return c.JSON(http.StatusInternalServerError, Response{ErrorMessage: err.Error(), Error: true})
 		} else if typeOfErr == reflect.TypeOf(app_errors.NewValidationError("")) {
 			return c.JSON(http.StatusNotAcceptable, Response{ErrorMessage: err.Error(), Error: true})
+		} else if typeOfErr == reflect.TypeOf(app_errors.NewConflictError("")) {
+			return c.JSON(http.StatusConflict, Response{ErrorMessage: err.Error(), Error: true})
 		}
 	}
 	logrus.Error(err.Error())

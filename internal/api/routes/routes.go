@@ -11,4 +11,5 @@ func RegisterRoutes(server *echo.Echo, db *gorm.DB, openAPISpec []byte) {
 	NewHealthRoute(group)
 	NewOpenAPIRoute(group, openAPISpec)
 	NewEventRoute(group, db)
+	NewBookingRoute(group, db)
 }

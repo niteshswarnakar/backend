@@ -9,7 +9,10 @@ import (
 	"github.com/niteshswarnakar/ticket_booking_system/application"
 	"github.com/niteshswarnakar/ticket_booking_system/cmd/migrations"
 	"github.com/niteshswarnakar/ticket_booking_system/internal/api/middleware"
+	"github.com/niteshswarnakar/ticket_booking_system/internal/api/repo"
 	"github.com/niteshswarnakar/ticket_booking_system/internal/api/routes"
+	"github.com/niteshswarnakar/ticket_booking_system/internal/api/services"
+	"github.com/niteshswarnakar/ticket_booking_system/internal/worker"
 )
 
 func Run(openAPISpec []byte) {
@@ -25,6 +28,13 @@ func Run(openAPISpec []byte) {
 	e.Use(middleware.InitRequestLogger())
 
 	routes.RegisterRoutes(e, app.Database.DB, openAPISpec)
+
+	bookingService := services.NewBookingService(
+		repo.NewBookingRepo(app.Database.DB),
+		repo.NewEventRepo(app.Database.DB),
+	)
+	bookingExpiryWorker := worker.NewBookingExpiryWorker(bookingService, worker.DefaultBookingExpiryInterval)
+	go bookingExpiryWorker.Start()
 
 	if app.Env.APPLICATION_PORT == "" {
 		app.Env.APPLICATION_PORT = "8080"

@@ -32,6 +32,11 @@ type validationError struct {
 	code    int
 }
 
+type conflictError struct {
+	message string
+	code    int
+}
+
 func (e *badRequestError) Error() string {
 	return e.message
 }
@@ -49,6 +54,10 @@ func (e *unauthorizedError) Error() string {
 }
 
 func (e *validationError) Error() string {
+	return e.message
+}
+
+func (e *conflictError) Error() string {
 	return e.message
 }
 
@@ -72,13 +81,18 @@ func NewValidationError(message string) error {
 	return &validationError{message: message}
 }
 
+func NewConflictError(message string) error {
+	return &conflictError{message: message}
+}
+
 func IsHandledError(err error) bool {
 	typeOfErr := reflect.TypeOf(err)
 	if typeOfErr == reflect.TypeOf(&badRequestError{}) ||
 		typeOfErr == reflect.TypeOf(&internalServerError{}) ||
 		typeOfErr == reflect.TypeOf(&notFoundError{}) ||
 		typeOfErr == reflect.TypeOf(&unauthorizedError{}) ||
-		typeOfErr == reflect.TypeOf(&validationError{}) {
+		typeOfErr == reflect.TypeOf(&validationError{}) ||
+		typeOfErr == reflect.TypeOf(&conflictError{}) {
 		return true
 	}
 	return false

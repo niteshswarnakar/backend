@@ -12,7 +12,6 @@ func AutoMigrate(db *infrastructure.Database) error {
 		&models.TicketTier{},
 		&models.Booking{},
 		&models.BookingSeat{},
-		&models.MockUser{},
 		&models.Payment{},
 	); err != nil {
 		return err

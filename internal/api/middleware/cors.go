@@ -19,6 +19,7 @@ func InitCORS() echo.MiddlewareFunc {
 		AllowMethods: []string{
 			http.MethodGet,
 			http.MethodPost,
+			http.MethodDelete,
 		},
 		AllowHeaders: []string{
 			echo.HeaderOrigin,
@@ -26,6 +27,7 @@ func InitCORS() echo.MiddlewareFunc {
 			echo.HeaderAccept,
 			echo.HeaderAuthorization,
 			"Idempotency-Key",
+			"X-User-ID",
 			"X-Request-ID",
 		},
 

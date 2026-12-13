@@ -21,7 +21,6 @@ const (
 	Booking_PENDING_PAYMENT BookingStatus = "PENDING_PAYMENT"
 	Booking_CONFIRMED       BookingStatus = "CONFIRMED"
 	Booking_FAILED          BookingStatus = "FAILED"
-	Booking_EXPIRED         BookingStatus = "EXPIRED"
 )
 
 const (
