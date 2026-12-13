@@ -94,12 +94,16 @@ func (h *BookingHandler) RemoveSeat(c echo.Context) error {
 }
 
 func (h *BookingHandler) GetBooking(c echo.Context) error {
+	userID, err := view.RequiredHeader(c, "X-User-ID")
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
 	id, err := view.BookingIDParam(c)
 	if err != nil {
 		return response.ErrorResponse(c, err)
 	}
 
-	resp, err := h.service.GetBooking(id)
+	resp, err := h.service.GetBooking(userID, id)
 	if err != nil {
 		return response.ErrorResponse(c, err)
 	}
@@ -107,6 +111,10 @@ func (h *BookingHandler) GetBooking(c echo.Context) error {
 }
 
 func (h *BookingHandler) PayBooking(c echo.Context) error {
+	userID, err := view.RequiredHeader(c, "X-User-ID")
+	if err != nil {
+		return response.ErrorResponse(c, err)
+	}
 	id, err := view.BookingIDParam(c)
 	if err != nil {
 		return response.ErrorResponse(c, err)
@@ -122,7 +130,7 @@ func (h *BookingHandler) PayBooking(c echo.Context) error {
 		return response.ErrorResponse(c, app_errors.NewValidationError(valErr.Error()))
 	}
 
-	resp, err := h.service.PayBooking(id, req)
+	resp, err := h.service.PayBooking(userID, id, req)
 	if err != nil {
 		return response.ErrorResponse(c, err)
 	}

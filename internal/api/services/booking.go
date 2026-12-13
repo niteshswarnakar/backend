@@ -36,8 +36,8 @@ type IBookingService interface {
 	CreateBooking(userID, idempotencyKey string, req *view.CreateBookingRequest) (*view.BookingResponse, error)
 	SelectSeat(userID, bookingID, seatID string) (*view.BookingResponse, error)
 	RemoveSeat(userID, bookingID, seatID string) (*view.BookingResponse, error)
-	GetBooking(id string) (*view.BookingResponse, error)
-	PayBooking(id string, req *view.PayBookingRequest) (*view.BookingResponse, error)
+	GetBooking(userID, id string) (*view.BookingResponse, error)
+	PayBooking(userID, id string, req *view.PayBookingRequest) (*view.BookingResponse, error)
 	ExpireStaleBookings() (int, error)
 }
 
@@ -129,7 +129,7 @@ func (s *bookingService) CreateBooking(userID, idempotencyKey string, req *view.
 	return buildBookingResponse(booking), nil
 }
 
-func (s *bookingService) GetBooking(id string) (*view.BookingResponse, error) {
+func (s *bookingService) GetBooking(userID, id string) (*view.BookingResponse, error) {
 	booking, err := s.bookingRepo.GetBookingByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -137,16 +137,22 @@ func (s *bookingService) GetBooking(id string) (*view.BookingResponse, error) {
 		}
 		return nil, app_errors.WithContextError("GetBooking: repository failed", err)
 	}
+	if booking.UserID != userID {
+		return nil, app_errors.NewNotFoundError("booking not found")
+	}
 	return buildBookingResponse(booking), nil
 }
 
-func (s *bookingService) PayBooking(id string, req *view.PayBookingRequest) (*view.BookingResponse, error) {
+func (s *bookingService) PayBooking(userID, id string, req *view.PayBookingRequest) (*view.BookingResponse, error) {
 	booking, err := s.bookingRepo.GetBookingByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, app_errors.NewNotFoundError("booking not found")
 		}
 		return nil, app_errors.WithContextError("PayBooking: repository failed", err)
+	}
+	if booking.UserID != userID {
+		return nil, app_errors.NewNotFoundError("booking not found")
 	}
 	if booking.Status != models.Booking_PENDING_PAYMENT {
 		return nil, app_errors.NewConflictError("booking is not pending payment")
